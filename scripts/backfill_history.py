@@ -59,11 +59,16 @@ def backfill_cot_history(years):
                     asset_df['Net_Commercial'] = asset_df['Comm_Long'] - asset_df['Comm_Short']
                     asset_df['Net_NonCommercial'] = asset_df['NonComm_Long'] - asset_df['NonComm_Short']
                     
-                    # Commercial Long Ratio
-                    total_comm = asset_df['Comm_Long'] + asset_df['Comm_Short']
-                    asset_df['Net_Commercial_Long'] = asset_df['Comm_Long'] / total_comm.replace(0, 1)
+                    # Add COT_Trend (4-week rate of change on Net_NonCommercial)
+                    asset_df['COT_Trend'] = asset_df['Net_NonCommercial'].diff(4).fillna(0)
                     
-                    asset_df = asset_df[['Date', 'Net_Commercial', 'Net_NonCommercial', 'Net_Commercial_Long']]
+                    # Commercial Long Ratio (normalized against 52-week min/max)
+                    roll_min = asset_df['Net_Commercial'].rolling(window=52, min_periods=1).min()
+                    roll_max = asset_df['Net_Commercial'].rolling(window=52, min_periods=1).max()
+                    denom = (roll_max - roll_min).replace(0, 1)
+                    asset_df['Net_Commercial_Normalized'] = (asset_df['Net_Commercial'] - roll_min) / denom
+                    
+                    asset_df = asset_df[['Date', 'Net_Commercial', 'Net_NonCommercial', 'Net_Commercial_Normalized', 'COT_Trend']]
                     asset_df['Date'] = asset_df['Date'].dt.strftime('%Y-%m-%d')
                     all_dfs[asset].append(asset_df)
                 else:
@@ -147,6 +152,6 @@ def backfill_fear_greed():
         print(f"Failed to backfill Fear & Greed: {e}")
 
 if __name__ == "__main__":
-    backfill_cot_history(years=[2020, 2021, 2022, 2023, 2024, 2025, 2026])
+    backfill_cot_history(years=list(range(2015, 2027)))
     backfill_fear_greed()
     print("Backfill complete.")

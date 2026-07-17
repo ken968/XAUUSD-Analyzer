@@ -339,6 +339,37 @@ class MultiAssetFetcher:
                 df = add_lagged_macro_features(df, lags_months=[3, 6])
             except Exception as lag_err:
                 print(f"Warning: Lagged features skipped: {lag_err}")
+                
+            # Merge On-Chain Data
+            onchain_file = 'data/btc_onchain.csv'
+            if os.path.exists(onchain_file):
+                try:
+                    onchain_df = pd.read_csv(onchain_file, parse_dates=['Date'])
+                    onchain_df.set_index('Date', inplace=True)
+                    onchain_df.index = pd.to_datetime(onchain_df.index).tz_localize(None)
+                    df = df.join(onchain_df, how='left')
+                    df = self._robust_fill_nas(df, ['Whale_Tx_Count', 'Network_Activity', 'Avg_Tx_Value_USD'])
+                except Exception as e:
+                    print(f"Warning: Failed to merge on-chain data: {e}")
+
+            # Merge Derivatives Data
+            deriv_file = 'data/btc_derivatives.csv'
+            if os.path.exists(deriv_file):
+                try:
+                    deriv_df = pd.read_csv(deriv_file, parse_dates=['Date'])
+                    deriv_df.set_index('Date', inplace=True)
+                    deriv_df.index = pd.to_datetime(deriv_df.index).tz_localize(None)
+                    df = df.join(deriv_df, how='left')
+                    df = self._robust_fill_nas(df, ['CME_Basis_Pct', 'LongShort_Ratio', 'Funding_Rate', 'Funding_ZScore', 'Funding_Trend_7d'])
+                    
+                    # Compute Funding_Price_Div
+                    if 'Funding_ZScore' in df.columns:
+                        btc_momentum_7d = df['BTC'].pct_change(7) * 100
+                        df['Funding_Price_Div'] = df['Funding_ZScore'] - btc_momentum_7d.fillna(0)
+                        df['Funding_Price_Div'] = df['Funding_Price_Div'].fillna(0)
+                        
+                except Exception as e:
+                    print(f"Warning: Failed to merge derivatives data: {e}")
 
             # Preserve or Initialize Sentiment Column
             df = self._preserve_sentiment(df, self.btc_config['filename'])

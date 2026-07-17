@@ -65,7 +65,7 @@ MACRO_FEATURES = [
     'Sentiment', 'Sentiment_Std', 'Fear_Greed',
 
     # COT Report (Smart Money Positioning)
-    'Net_Commercial', 'Net_NonCommercial', 'Net_Commercial_Long',
+    'Net_Commercial', 'Net_NonCommercial', 'Net_Commercial_Normalized', 'COT_Trend',
 
     # GK Volatility regime
     'GK_Vol_21d',
@@ -164,13 +164,14 @@ class XGBoostTrainer:
                 cot_df.set_index('Date', inplace=True)
                 df = df.join(cot_df, how='left')
                 # Forward fill weekly COT data to daily
-                for col in ['Net_Commercial', 'Net_NonCommercial', 'Net_Commercial_Long']:
+                for col in ['Net_Commercial', 'Net_NonCommercial', 'Net_Commercial_Normalized', 'COT_Trend']:
                     if col in df.columns:
                         df[col] = df[col].ffill()
                         
                 df['Net_Commercial'] = df.get('Net_Commercial', pd.Series(0, index=df.index)).fillna(0)
                 df['Net_NonCommercial'] = df.get('Net_NonCommercial', pd.Series(0, index=df.index)).fillna(0)
-                df['Net_Commercial_Long'] = df.get('Net_Commercial_Long', pd.Series(0.5, index=df.index)).fillna(0.5)
+                df['Net_Commercial_Normalized'] = df.get('Net_Commercial_Normalized', pd.Series(0.5, index=df.index)).fillna(0.5)
+                df['COT_Trend'] = df.get('COT_Trend', pd.Series(0.0, index=df.index)).fillna(0.0)
                 
                 # Synthetic Divergence Feature 1: Spot Sentiment vs Futures Positioning
                 if 'Sentiment' in df.columns:

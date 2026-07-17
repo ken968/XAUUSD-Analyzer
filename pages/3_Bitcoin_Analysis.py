@@ -190,6 +190,58 @@ with col2:
 
 st.markdown("---")
 
+# ==================== LIVE ORDER BOOK SNAPSHOT ====================
+
+st.markdown("###  Live Order Book Depth (Binance Snapshot)")
+st.caption("Shows current buy/sell walls. Refreshes on demand.")
+
+col_ob1, col_ob2 = st.columns([1, 5])
+with col_ob1:
+    if st.button("🔄 Refresh Depth"):
+        # Streamlit automatically reruns the script on button click
+        pass
+
+with col_ob2:
+    try:
+        import requests
+        import plotly.graph_objects as go
+        
+        r = requests.get("https://api.binance.com/api/v3/depth?symbol=BTCUSDT&limit=100")
+        if r.status_code == 200:
+            data = r.json()
+            bids = pd.DataFrame(data['bids'], columns=['Price', 'Quantity'], dtype=float)
+            asks = pd.DataFrame(data['asks'], columns=['Price', 'Quantity'], dtype=float)
+            
+            bids = bids.sort_values('Price', ascending=False)
+            asks = asks.sort_values('Price', ascending=True)
+            
+            bids['Cumulative_Qty'] = bids['Quantity'].cumsum()
+            asks['Cumulative_Qty'] = asks['Quantity'].cumsum()
+            
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(x=bids['Price'], y=bids['Cumulative_Qty'], fill='tozeroy', mode='lines', line=dict(color='#00CC96'), name='Bids (Support)'))
+            fig.add_trace(go.Scatter(x=asks['Price'], y=asks['Cumulative_Qty'], fill='tozeroy', mode='lines', line=dict(color='#FF4D4D'), name='Asks (Resistance)'))
+            
+            # Find the mid price to center the view
+            mid_price = (bids['Price'].iloc[0] + asks['Price'].iloc[0]) / 2
+            
+            fig.update_layout(
+                template="plotly_dark",
+                height=400,
+                xaxis_title="Price (USDT)",
+                yaxis_title="Cumulative Depth (BTC)",
+                hovermode='x unified',
+                margin=dict(l=20, r=20, t=20, b=20),
+                legend=dict(yanchor="top", y=0.99, xanchor="left", x=0.01)
+            )
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.warning("Failed to fetch order book from Binance.")
+    except Exception as e:
+        st.error(f"Order book error: {e}")
+
+st.markdown("---")
+
 # ==================== PRICE CHARTS ====================
 
 st.markdown("###  Price Performance Analysis")

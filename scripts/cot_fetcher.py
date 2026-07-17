@@ -88,11 +88,17 @@ class COTFetcher:
             # Non-Commercial (Speculators)
             asset_df['Net_NonCommercial'] = asset_df['NonComm_Long'] - asset_df['NonComm_Short']
             
+            # Add COT_Trend (4-week rate of change on Net_NonCommercial)
+            asset_df['COT_Trend'] = asset_df['Net_NonCommercial'].diff(4).fillna(0)
+            
             # Calculate ratios or normalized features for ML
-            asset_df['Net_Commercial_Long'] = asset_df['Comm_Long'] / (asset_df['Comm_Long'] + asset_df['Comm_Short'] + 1e-5)
+            roll_min = asset_df['Net_Commercial'].rolling(window=52, min_periods=1).min()
+            roll_max = asset_df['Net_Commercial'].rolling(window=52, min_periods=1).max()
+            denom = (roll_max - roll_min).replace(0, 1)
+            asset_df['Net_Commercial_Normalized'] = (asset_df['Net_Commercial'] - roll_min) / denom
             
             # Keep final columns
-            final_df = asset_df[['Date', 'Net_Commercial', 'Net_NonCommercial', 'Net_Commercial_Long']]
+            final_df = asset_df[['Date', 'Net_Commercial', 'Net_NonCommercial', 'Net_Commercial_Normalized', 'COT_Trend']]
             final_df['Date'] = final_df['Date'].dt.strftime('%Y-%m-%d')
             
             # Save to DuckDB

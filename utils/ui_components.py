@@ -236,56 +236,79 @@ def render_status_badge(status, label):
 
 def create_price_chart(df, price_col, title="Price Chart", color="#FFD700"):
     """
-    Create interactive price chart with Plotly, including EMA 90
-    
-    Args:
-        df (pd.DataFrame): Data with Date and price columns
-        price_col (str): Name of price column
-        title (str): Chart title
-        color (str): Line color
-    
-    Returns:
-        go.Figure: Plotly figure
+    Create interactive price chart with Plotly, using Candlestick if OHLC data is available.
     """
     fig = go.Figure()
+    x_val = df['Date'] if 'Date' in df.columns else df.index
     
-    # 1. Main Price Line
-    fig.add_trace(go.Scatter(
-        x=df['Date'] if 'Date' in df.columns else df.index,
-        y=df[price_col],
-        name=f"{price_col} Price",
-        line=dict(color=color, width=2.5),
-        fill='tonexty',
-        fillcolor=f'rgba({int(color[1:3], 16)}, {int(color[3:5], 16)}, {int(color[5:7], 16)}, 0.05)'
-    ))
+    # Check for OHLC
+    has_ohlc = all(c in df.columns for c in ['Open', 'High', 'Low', price_col])
     
-    # 2. EMA 90 Line (Indicator)
+    if has_ohlc:
+        fig.add_trace(go.Candlestick(
+            x=x_val,
+            open=df['Open'],
+            high=df['High'],
+            low=df['Low'],
+            close=df[price_col],
+            name="Price"
+        ))
+    else:
+        # Fallback to Line Chart with Gradient Fill
+        fig.add_trace(go.Scatter(
+            x=x_val,
+            y=df[price_col],
+            name=f"{price_col} Price",
+            line=dict(color=color, width=2.5),
+            fill='tonexty',
+            fillcolor=f'rgba({int(color[1:3], 16)}, {int(color[3:5], 16)}, {int(color[5:7], 16)}, 0.05)'
+        ))
+    
+    # EMA 90 Line
     if 'EMA_90' in df.columns:
         fig.add_trace(go.Scatter(
-            x=df['Date'] if 'Date' in df.columns else df.index,
+            x=x_val,
             y=df['EMA_90'],
-            name="EMA 90 (Trend)",
-            line=dict(color="#FFA500", width=1.5, dash='dash'), # Amber/Orange dash
+            name="EMA 90",
+            line=dict(color="#FFA500", width=1.5, dash='dash'),
             opacity=0.8
         ))
     
     fig.update_layout(
         template="plotly_dark",
         title=title,
-        height=450, # Slightly taller for indicator
+        height=450,
         margin=dict(l=20, r=100, t=40, b=20),
         xaxis_title="Date",
         yaxis_title="Price (USD)",
         hovermode='x unified',
-        legend=dict(
-            orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="right",
-            x=1
-        )
+        xaxis_rangeslider_visible=False,
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
     )
+    return fig
+
+def create_correlation_heatmap(returns_df, title="Rolling Correlation Heatmap"):
+    """
+    Create a correlation heatmap for asset returns.
+    """
+    corr = returns_df.corr()
     
+    fig = go.Figure(data=go.Heatmap(
+        z=corr.values,
+        x=corr.columns,
+        y=corr.index,
+        colorscale='RdBu',
+        zmin=-1, zmax=1,
+        text=corr.round(2).values,
+        texttemplate='%{text}'
+    ))
+    
+    fig.update_layout(
+        template="plotly_dark",
+        title=title,
+        height=400,
+        margin=dict(l=40, r=40, t=40, b=40)
+    )
     return fig
 
 

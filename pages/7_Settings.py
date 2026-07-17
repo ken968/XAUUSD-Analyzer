@@ -176,6 +176,10 @@ with col1:
     
     if st.button(" Sync All Assets (Market Data)", use_container_width=True):
         python_exe = sys.executable
+        run_command([python_exe, "scripts/cot_fetcher.py"], "Fetching COT data...")
+        run_command([python_exe, "scripts/btc_derivatives_fetcher.py"], "Fetching BTC derivatives...")
+        run_command([python_exe, "scripts/onchain_fetcher.py"], "Fetching On-Chain data...")
+        run_command([python_exe, "scripts/insider_fetcher.py"], "Fetching Insider data...")
         success = run_command(
             [python_exe, "scripts/data_fetcher_v2.py"],
             "Fetching market data for all assets..."
@@ -225,6 +229,16 @@ with col2:
         python_exe = sys.executable
         
         # Data fetch
+        if asset_choice == "Bitcoin" or asset_choice == "btc":
+            run_command([python_exe, "scripts/btc_derivatives_fetcher.py"], "Fetching BTC derivatives...")
+            run_command([python_exe, "scripts/onchain_fetcher.py"], "Fetching On-Chain data...")
+            run_command([python_exe, "scripts/cot_fetcher.py"], "Fetching COT data...")
+        elif asset_choice in ["Gold", "gold"]:
+            run_command([python_exe, "scripts/cot_fetcher.py"], "Fetching COT data...")
+        elif asset_choice in ["Stocks", "stocks"] or asset_choice.upper() in get_all_stock_tickers():
+            run_command([python_exe, "scripts/insider_fetcher.py"], "Fetching Insider data...")
+            run_command([python_exe, "scripts/cot_fetcher.py"], "Fetching COT data...")
+
         if asset_choice in ["Gold", "Bitcoin", "Stocks"]:
             success1 = run_command(
                 [python_exe, "scripts/data_fetcher_v2.py", asset_key],

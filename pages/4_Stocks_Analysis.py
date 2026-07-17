@@ -115,6 +115,32 @@ for i, ticker in enumerate(selected_stocks):
 
 st.markdown("---")
 
+# ==================== INSIDER TRACKER ====================
+st.markdown("###  Corporate Insider Sentiment (Form 4)")
+st.caption("Tracks aggregate buys vs sells by top officers (Source: OpenInsider)")
+
+insider_file = "data/market_insider_sentiment.csv"
+if os.path.exists(insider_file):
+    try:
+        insider_df = pd.read_csv(insider_file)
+        if not insider_df.empty:
+            latest_insider = insider_df.iloc[-1]
+            col_in1, col_in2, col_in3, col_in4 = st.columns(4)
+            with col_in1:
+                st.metric("Latest Update", latest_insider['Date'])
+            with col_in2:
+                st.metric("Total Buys", f"{int(latest_insider['Insider_Buy_Count'])} ($ {latest_insider['Insider_Buy_Vol']:,.0f})")
+            with col_in3:
+                st.metric("Total Sells", f"{int(latest_insider['Insider_Sell_Count'])} ($ {latest_insider['Insider_Sell_Vol']:,.0f})")
+            with col_in4:
+                ratio = latest_insider['Insider_Buy_Sell_Ratio']
+                sentiment_color = "🟢 Bullish" if ratio > 0.5 else ("🔴 Bearish" if ratio < 0.1 else "⚪ Neutral")
+                st.metric("Buy/Sell Vol Ratio", f"{ratio:.2f}", sentiment_color)
+    except Exception as e:
+        st.error(f"Error loading insider data: {e}")
+else:
+    st.info("Insider data not available yet. Run the fetcher script to collect it.")
+
 # ==================== COMPARISON CHART ====================
 
 st.markdown("###  Price Performance Comparison")
